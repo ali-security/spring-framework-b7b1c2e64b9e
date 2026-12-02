@@ -787,6 +787,35 @@ public class DataBinderTests {
 		assertThat(ObjectUtils.containsElement(disallowedFields, "someMap[key4]")).isTrue();
 	}
 
+	@ParameterizedTest  // gh-36999
+	@ValueSource(strings = {"spouse.[.name", "spouse.].name", "spouse.[X.name", "spouse.X[.name"})
+	public void testBindingWithDisallowedNestedFieldAndUnbalancedBrackets(String field) {
+		TestBean kerry = new TestBean("Kerry");
+		TestBean rod = new TestBean(kerry);
+		DataBinder binder = new DataBinder(rod);
+		binder.setDisallowedFields("spouse.name");
+
+		MutablePropertyValues pvs = new MutablePropertyValues();
+		pvs.add(field, "Mallory");
+
+		binder.bind(pvs);
+		assertThat(kerry.getName()).isEqualTo("Kerry");
+	}
+
+	@Test  // gh-36999
+	public void testBindingWithDisallowedMapFieldAndMissingSeparator() {
+		TestBean rod = new TestBean();
+		DataBinder binder = new DataBinder(rod);
+		binder.setDisallowedFields("someMap[key1]");
+
+		MutablePropertyValues pvs = new MutablePropertyValues();
+		pvs.add("someMap[key1]x", "value1");
+
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				binder.bind(pvs));
+		assertThat(rod.getSomeMap().get("key1")).isNull();
+	}
+
 	/**
 	 * Tests for required field, both null, non-existing and empty strings.
 	 */
